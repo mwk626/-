@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F3A2E">
-<title>알레르기 체크</title>
+<title>먹어보안</title>
 <style>
   :root {
     --bg: #F4F2EC;
@@ -19,6 +19,8 @@
     --caution-bg: #FDF3DD;
     --safe: #2E7D4F;
     --safe-bg: #E6F4EA;
+    --retry: #55606A;
+    --retry-bg: #ECEEF0;
     --radius: 16px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -29,20 +31,16 @@
     -webkit-font-smoothing: antialiased;
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
+  body.no-nav { padding-bottom: 24px; }
+  body.no-nav nav, body.no-nav header .chips { display: none; }
   .wrap { max-width: 480px; margin: 0 auto; padding: 0 18px; }
+  b { font-weight: 700; }
 
-  header {
-    background: var(--brand);
-    color: #fff;
-    padding: 22px 0 20px;
-  }
-  header .store { font-size: 13px; opacity: .7; letter-spacing: .02em; }
-  header h1 { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  header { background: var(--brand); color: #fff; padding: 22px 0 20px; }
+  header .sub { font-size: 13px; opacity: .7; }
+  header h1 { font-size: 22px; font-weight: 800; margin-top: 4px; letter-spacing: -.01em; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .chip {
-    font-size: 13px; padding: 5px 11px; border-radius: 999px;
-    background: rgba(255,255,255,.14); color: #fff;
-  }
+  .chip { font-size: 13px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; }
   .chip.empty { background: transparent; border: 1px dashed rgba(255,255,255,.5); }
 
   section.screen { display: none; padding-top: 20px; }
@@ -50,51 +48,29 @@
   h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
   .desc { font-size: 14px; color: var(--sub); margin-bottom: 16px; line-height: 1.5; }
 
-  /* 메뉴판 */
-  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--sub); margin-bottom: 12px; }
-  .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
-  .legend .l-safe::before { background: var(--safe); }
-  .legend .l-caution::before { background: var(--caution); }
-  .legend .l-danger::before { background: var(--danger); }
+  /* 입력 */
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .input {
+    width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 14px;
+    font-size: 15px; font-family: inherit; background: var(--card); color: var(--ink);
+  }
+  .input:focus { outline: none; border-color: var(--brand); }
 
-  .menu {
-    background: var(--card); border-radius: var(--radius);
-    padding: 16px; margin-bottom: 10px;
-    border: 1px solid var(--line);
-    border-left: 5px solid var(--line);
+  .tabs { display: flex; background: #E8E5DC; border-radius: 12px; padding: 4px; margin-bottom: 18px; }
+  .tabs button {
+    flex: 1; border: 0; background: none; padding: 10px; border-radius: 9px;
+    font-family: inherit; font-size: 15px; font-weight: 700; color: var(--sub); cursor: pointer;
   }
-  .menu.danger { border-left-color: var(--danger); }
-  .menu.caution { border-left-color: var(--caution); }
-  .menu.none { border-left-color: var(--safe); }
-  .menu-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .menu-name { font-size: 17px; font-weight: 700; }
-  .menu-product { font-size: 13px; color: var(--sub); margin-top: 2px; }
-  .badge {
-    flex-shrink: 0; font-size: 12px; font-weight: 700;
-    padding: 5px 10px; border-radius: 999px;
-  }
-  .badge.danger { background: var(--danger-bg); color: var(--danger); }
-  .badge.caution { background: var(--caution-bg); color: var(--caution); }
-  .badge.none { background: var(--safe-bg); color: var(--safe); }
-  .menu-reason { font-size: 13px; margin-top: 10px; line-height: 1.5; color: var(--ink); }
-  .menu details { margin-top: 8px; font-size: 12px; color: var(--sub); }
-  .menu summary { cursor: pointer; }
-  .menu details p { margin-top: 6px; line-height: 1.5; }
-  .reco-title { font-size: 14px; font-weight: 700; margin: 18px 0 8px; color: var(--sub); }
+  .tabs button.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 
-  /* 촬영 */
-  .upload {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    background: var(--card); border: 2px dashed var(--line); border-radius: var(--radius);
-    padding: 34px 16px; text-align: center; cursor: pointer;
-  }
-  .upload .icon { font-size: 36px; }
-  .upload strong { font-size: 16px; }
-  .upload small { font-size: 13px; color: var(--sub); }
-  .upload input { display: none; }
-  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .pick .upload { padding: 24px 10px; }
-  #preview { width: 100%; border-radius: var(--radius); margin-top: 12px; display: none; border: 1px solid var(--line); }
+  .consent { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .consent .head { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .consent input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--brand); flex-shrink: 0; }
+  .consent p { font-size: 12px; color: var(--sub); line-height: 1.55; margin: 8px 0 0 28px; }
+  .tag { align-self: center; flex-shrink: 0; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 4px; }
+  .tag.req { background: var(--danger-bg); color: var(--danger); }
+  .tag.opt { background: #E8E5DC; color: var(--sub); }
 
   .btn {
     display: block; width: 100%; border: 0; border-radius: 12px;
@@ -103,6 +79,44 @@
   }
   .btn:disabled { opacity: .45; }
   .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  .msg { display: none; margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; }
+  .msg.err { background: var(--danger-bg); color: var(--danger); }
+  .msg.ok { background: var(--safe-bg); color: var(--safe); }
+
+  /* 저장 위치 안내 */
+  .store {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; font-size: 13px; line-height: 1.5; margin-bottom: 14px;
+  }
+  .store .i { font-size: 18px; }
+
+  /* 알레르기 선택 */
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opt {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 12px;
+    padding: 14px; font-size: 15px; cursor: pointer; user-select: none;
+  }
+  .opt input { width: 18px; height: 18px; accent-color: var(--brand); }
+  .opt.on { border-color: var(--brand); background: #EEF3EF; font-weight: 700; }
+  .add { display: flex; gap: 8px; margin-top: 12px; }
+  .add .input { flex: 1; }
+  .add button { border: 0; border-radius: 12px; padding: 0 18px; background: var(--ink); color: #fff; font-size: 15px; font-family: inherit; font-weight: 700; }
+
+  /* 촬영 */
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .upload {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: var(--card); border: 2px dashed var(--line); border-radius: var(--radius);
+    padding: 24px 10px; text-align: center; cursor: pointer;
+  }
+  .upload .icon { font-size: 34px; }
+  .upload strong { font-size: 16px; }
+  .upload small { font-size: 13px; color: var(--sub); }
+  .upload input { display: none; }
+  #preview { width: 100%; border-radius: var(--radius); margin-top: 12px; display: none; border: 1px solid var(--line); }
 
   .loading { display: none; text-align: center; padding: 24px 0 8px; color: var(--sub); font-size: 14px; }
   .spinner {
@@ -117,38 +131,35 @@
   .verdict.danger { background: var(--danger-bg); color: var(--danger); }
   .verdict.caution { background: var(--caution-bg); color: var(--caution); }
   .verdict.none { background: var(--safe-bg); color: var(--safe); }
-  .verdict .big { font-size: 24px; font-weight: 800; }
+  .verdict.retry { background: var(--retry-bg); color: var(--retry); }
+  .verdict .big { font-size: 23px; font-weight: 800; }
   .verdict .text { font-size: 14px; margin-top: 6px; line-height: 1.5; color: var(--ink); }
   .rows { background: var(--card); border-radius: var(--radius); margin-top: 10px; border: 1px solid var(--line); }
   .row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); font-size: 15px; }
   .row:last-child { border-bottom: 0; }
+  .badge { flex-shrink: 0; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
+  .badge.danger { background: var(--danger-bg); color: var(--danger); }
+  .badge.caution { background: var(--caution-bg); color: var(--caution); }
+  .badge.none { background: var(--safe-bg); color: var(--safe); }
+  .badge.retry { background: var(--retry-bg); color: var(--retry); }
   .ocr { margin-top: 10px; font-size: 13px; color: var(--sub); }
   .ocr pre { white-space: pre-wrap; word-break: break-all; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 8px; font-family: inherit; line-height: 1.5; max-height: 260px; overflow: auto; }
   .note { font-size: 12px; color: var(--sub); margin-top: 12px; line-height: 1.5; }
-  .error { display: none; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: 14px; }
 
-  /* 알레르기 설정 */
-  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .opt {
-    display: flex; align-items: center; gap: 8px;
-    background: var(--card); border: 1.5px solid var(--line); border-radius: 12px;
-    padding: 14px; font-size: 15px; cursor: pointer; user-select: none;
-  }
-  .opt input { width: 18px; height: 18px; accent-color: var(--brand); }
-  .opt.on { border-color: var(--brand); background: #EEF3EF; font-weight: 700; }
-  .add { display: flex; gap: 8px; margin-top: 12px; }
-  .add input {
-    flex: 1; border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 14px;
-    font-size: 15px; font-family: inherit; background: var(--card);
-  }
-  .add button { border: 0; border-radius: 12px; padding: 0 18px; background: var(--ink); color: #fff; font-size: 15px; font-family: inherit; font-weight: 700; }
+  /* 내 정보 */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px; margin-bottom: 12px; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .kv:last-child { border-bottom: 0; }
+  .kv span:first-child { color: var(--sub); }
+  .switch { position: relative; width: 46px; height: 28px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch i { position: absolute; inset: 0; background: #CFCBC1; border-radius: 999px; transition: .2s; cursor: pointer; }
+  .switch i::after { content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + i { background: var(--brand); }
+  .switch input:checked + i::after { transform: translateX(18px); }
 
   /* 하단 탭 */
-  nav {
-    position: fixed; left: 0; right: 0; bottom: 0;
-    background: var(--card); border-top: 1px solid var(--line);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   nav .wrap { display: flex; padding: 0; }
   nav button {
     flex: 1; border: 0; background: none; padding: 10px 0 12px; font-family: inherit;
@@ -159,42 +170,76 @@
   nav button.active .i { filter: none; opacity: 1; }
 </style>
 </head>
-<body>
+<body class="no-nav">
 
 <header>
   <div class="wrap">
-    <div class="store">QR 주문 · 캡스톤 카페</div>
-    <h1>알레르기 체크</h1>
+    <div class="sub">OCR 기반 개인 맞춤형 성분 분석</div>
+    <h1>먹어보안</h1>
     <div class="chips" id="myChips"></div>
   </div>
 </header>
 
 <main class="wrap">
 
-  <!-- 1. 메뉴판 (추천 목록) -->
-  <section class="screen" id="screen-menu">
-    <h2>메뉴판</h2>
-    <p class="desc">내 알레르기 기준으로 메뉴마다 먹어도 되는지 표시해요.</p>
-    <div class="legend"><span class="l-safe">안전</span><span class="l-caution">주의</span><span class="l-danger">위험</span></div>
-    <div id="menuList"></div>
+  <!-- 0. 로그인 / 회원가입 -->
+  <section class="screen" id="screen-auth">
+    <div class="tabs">
+      <button id="tabLogin" class="active">로그인</button>
+      <button id="tabSignup">회원가입</button>
+    </div>
+
+    <form id="loginForm" autocomplete="on">
+      <div class="field"><label for="loginEmail">이메일</label><input class="input" id="loginEmail" type="email" autocomplete="email" required></div>
+      <div class="field"><label for="loginPw">비밀번호</label><input class="input" id="loginPw" type="password" autocomplete="current-password" required></div>
+      <button class="btn" type="submit">로그인</button>
+    </form>
+
+    <form id="signupForm" style="display:none" autocomplete="on">
+      <div class="field"><label for="suEmail">이메일</label><input class="input" id="suEmail" type="email" autocomplete="email" required></div>
+      <div class="field"><label for="suPw">비밀번호 (8자 이상)</label><input class="input" id="suPw" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="suNick">닉네임</label><input class="input" id="suNick" maxlength="20" placeholder="선택"></div>
+
+      <div class="consent">
+        <label class="head"><input type="checkbox" id="agreeBasic"> <span>개인정보 수집·이용 동의</span> <span class="tag req">필수</span></label>
+        <p>수집 항목: 이메일, 닉네임, 비밀번호(암호화 저장)<br>목적: 회원 식별 및 로그인 · 보관: 회원 탈퇴 시까지</p>
+      </div>
+      <div class="consent">
+        <label class="head"><input type="checkbox" id="agreeHealth"> <span>건강정보(알레르기) 서버 저장 동의</span> <span class="tag opt">선택</span></label>
+        <p>알레르기 정보는 민감정보라 따로 동의를 받아요. 동의하면 서버에 <b>암호화</b>해서 저장되어 다른 기기에서도 쓸 수 있고, 동의하지 않으면 <b>이 휴대폰에만</b> 저장돼요. 언제든 내 정보에서 바꿀 수 있어요.</p>
+      </div>
+      <button class="btn" type="submit">가입하기</button>
+    </form>
+
+    <div class="msg err" id="authMsg"></div>
   </section>
 
-  <!-- 2. 성분표 촬영 → 분석 결과 -->
+  <!-- 1. 내 알레르기 -->
+  <section class="screen" id="screen-setting">
+    <h2>내 알레르기</h2>
+    <p class="desc">해당하는 성분을 모두 골라 주세요.</p>
+    <div class="store" id="storeInfo"></div>
+    <div class="options" id="options"></div>
+    <div class="add">
+      <input class="input" id="customInput" placeholder="직접 입력 (예: 땅콩)" maxlength="15">
+      <button id="addBtn" type="button">추가</button>
+    </div>
+    <button class="btn" id="saveBtn">저장하기</button>
+    <div class="msg" id="settingMsg"></div>
+  </section>
+
+  <!-- 2. 성분표 촬영 -->
   <section class="screen" id="screen-scan">
     <h2>성분표 촬영</h2>
     <p class="desc">포장지 전체 말고 <b>원재료·알레르기 표시 부분만 화면에 꽉 차게</b> 가까이 찍어 주세요. 밝은 곳에서, 흔들리지 않게 찍으면 더 정확해요.</p>
 
     <div class="pick">
       <label class="upload">
-        <span class="icon">📷</span>
-        <strong>사진 찍기</strong>
-        <small>카메라 열기</small>
+        <span class="icon">📷</span><strong>사진 찍기</strong><small>카메라 열기</small>
         <input type="file" id="photoCamera" accept="image/*" capture="environment">
       </label>
       <label class="upload">
-        <span class="icon">🖼️</span>
-        <strong>앨범에서 고르기</strong>
-        <small>JPG, PNG · 최대 15MB</small>
+        <span class="icon">🖼️</span><strong>앨범에서 고르기</strong><small>JPG, PNG · 최대 15MB</small>
         <input type="file" id="photoAlbum" accept="image/*">
       </label>
     </div>
@@ -203,78 +248,167 @@
     <button class="btn" id="analyzeBtn" disabled>분석하기</button>
 
     <div class="loading" id="loading"><div class="spinner"></div>글자를 읽고 있어요… (10~30초)</div>
-    <div class="error" id="error"></div>
+    <div class="msg err" id="scanMsg"></div>
 
     <div class="result" id="result">
       <div class="verdict" id="verdict"><div class="big"></div><div class="text"></div></div>
       <div class="rows" id="rows"></div>
-      <details class="ocr"><summary>OCR이 읽은 글자 보기</summary><pre id="ocrText"></pre></details>
+      <details class="ocr"><summary>OCR이 읽은 글자 보기 (신뢰도 <span id="conf"></span>점)</summary><pre id="ocrText"></pre></details>
       <p class="note">사진 인식 결과는 실제 표시와 다를 수 있어요. 최종 확인은 포장지 표시를 직접 확인해 주세요. 올린 사진은 분석 후 바로 삭제되며 저장되지 않아요.</p>
       <button class="btn ghost" id="againBtn">다른 사진 분석하기</button>
     </div>
   </section>
 
-  <!-- 3. 알레르기 설정 -->
-  <section class="screen" id="screen-setting">
-    <h2>내 알레르기</h2>
-    <p class="desc">해당하는 성분을 모두 골라 주세요. 이 휴대폰에만 저장돼요.</p>
-    <div class="options" id="options"></div>
-    <div class="add">
-      <input id="customInput" placeholder="직접 입력 (예: 땅콩)" maxlength="15">
-      <button id="addBtn">추가</button>
+  <!-- 3. 내 정보 -->
+  <section class="screen" id="screen-my">
+    <h2>내 정보</h2>
+    <p class="desc">계정과 개인정보 저장 방식을 관리해요.</p>
+
+    <div class="card">
+      <div class="kv"><span>닉네임</span><span id="myNick"></span></div>
+      <div class="kv"><span>이메일</span><span id="myEmail"></span></div>
     </div>
-    <button class="btn" id="saveBtn">저장하고 메뉴 보기</button>
+
+    <div class="card">
+      <div class="kv">
+        <span>알레르기 정보를 서버에 암호화 저장<br><small id="consentHint"></small></span>
+        <label class="switch"><input type="checkbox" id="healthSwitch"><i></i></label>
+      </div>
+    </div>
+    <div class="msg" id="myMsg"></div>
+
+    <button class="btn ghost" id="logoutBtn">로그아웃</button>
+    <button class="btn danger" id="withdrawBtn">회원 탈퇴</button>
   </section>
 
 </main>
 
 <nav>
   <div class="wrap">
-    <button data-go="menu"><span class="i">📋</span>메뉴판</button>
     <button data-go="scan"><span class="i">📷</span>성분표 촬영</button>
-    <button data-go="setting"><span class="i">⚙️</span>내 알레르기</button>
+    <button data-go="setting"><span class="i">🥜</span>내 알레르기</button>
+    <button data-go="my"><span class="i">👤</span>내 정보</button>
   </div>
 </nav>
 
 <script>
   const $ = id => document.getElementById(id);
   const STATUS = {
-    danger:  { label: "위험", big: "🔴 먹으면 안 돼요" },
-    caution: { label: "주의", big: "🟡 주의가 필요해요" },
-    none:    { label: "안전", big: "🟢 확인된 알레르기 성분 없음" }
+    danger:  { big: "🔴 먹으면 안 돼요" },
+    caution: { big: "🟡 주의가 필요해요" },
+    none:    { big: "🟢 확인된 알레르기 성분 없음" },
+    retry:   { big: "⚪ 다시 찍어 주세요" }
   };
 
-  // ---------- 내 알레르기 (휴대폰에 저장) ----------
-  const STORE_KEY = "myAllergies";
+  // ---------- 저장소 (브라우저) ----------
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  let token = store.get("token");
+  let me = null;            // { email, nickname, healthConsent, allergies }
   let myAllergies = [];
   let choices = [];
+  const localKey = () => "allergies:" + (me ? me.email : "");
 
-  function loadMine() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { return null; }
-  }
-  function saveMine() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(myAllergies)); } catch (e) {}
+  // ---------- 서버 요청 ----------
+  async function api(path, { method = "GET", body, form } = {}) {
+    const headers = {};
+    if (token) headers.Authorization = "Bearer " + token;
+    if (body) headers["Content-Type"] = "application/json";
+    const res = await fetch(path, { method, headers, body: form || (body && JSON.stringify(body)) });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && token) { logout(); throw new Error(data.error || "다시 로그인해 주세요."); }
+    if (!res.ok) throw new Error(data.error || "요청에 실패했어요.");
+    return data;
   }
 
+  function showMsg(id, text, ok = false) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+    el.style.display = text ? "block" : "none";
+  }
+
+  // ---------- 로그인 / 회원가입 ----------
+  function authTab(signup) {
+    $("tabLogin").classList.toggle("active", !signup);
+    $("tabSignup").classList.toggle("active", signup);
+    $("loginForm").style.display = signup ? "none" : "block";
+    $("signupForm").style.display = signup ? "block" : "none";
+    showMsg("authMsg", "");
+  }
+  $("tabLogin").addEventListener("click", () => authTab(false));
+  $("tabSignup").addEventListener("click", () => authTab(true));
+
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      const data = await api("/api/auth/login", { method: "POST", body: { email: $("loginEmail").value, password: $("loginPw").value } });
+      onLogin(data);
+    } catch (err) { showMsg("authMsg", err.message); }
+  });
+
+  $("signupForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!$("agreeBasic").checked) { showMsg("authMsg", "필수 개인정보 수집·이용에 동의해 주세요."); return; }
+    try {
+      const data = await api("/api/auth/signup", { method: "POST", body: {
+        email: $("suEmail").value, password: $("suPw").value, nickname: $("suNick").value,
+        agreeBasic: true, agreeHealth: $("agreeHealth").checked
+      }});
+      onLogin(data);
+    } catch (err) { showMsg("authMsg", err.message); }
+  });
+
+  function onLogin({ token: t, user }) {
+    token = t; store.set("token", t);
+    setMe(user);
+    document.body.classList.remove("no-nav");
+    go(myAllergies.length ? "scan" : "setting"); // 알레르기 설정 전이면 설정부터
+  }
+
+  function setMe(user) {
+    me = user;
+    // 동의했으면 서버 값, 아니면 이 휴대폰에 저장된 값
+    myAllergies = me.healthConsent ? (me.allergies || []) : (store.get(localKey()) || []);
+    renderChips();
+  }
+
+  function logout() {
+    token = null; me = null; myAllergies = [];
+    store.del("token");
+    document.body.classList.add("no-nav");
+    $("myChips").innerHTML = "";
+    go("auth");
+  }
+
+  // ---------- 내 알레르기 ----------
   function renderChips() {
     $("myChips").innerHTML = myAllergies.length
       ? myAllergies.map(a => `<span class="chip">${esc(a)}</span>`).join("")
       : `<span class="chip empty">알레르기를 설정해 주세요</span>`;
   }
 
+  function renderStoreInfo() {
+    $("storeInfo").innerHTML = me && me.healthConsent
+      ? `<span class="i">🔒</span><span><b>서버에 암호화 저장</b> 중이에요. 다른 기기에서 로그인해도 그대로 써요.</span>`
+      : `<span class="i">📱</span><span><b>이 휴대폰에만 저장</b>돼요. 서버에는 보내지 않아요. 바꾸려면 내 정보에서 설정하세요.</span>`;
+  }
+
   function renderOptions() {
+    renderStoreInfo();
     const all = [...new Set([...choices, ...myAllergies])];
     $("options").innerHTML = all.map(a => `
       <label class="opt ${myAllergies.includes(a) ? "on" : ""}">
         <input type="checkbox" value="${esc(a)}" ${myAllergies.includes(a) ? "checked" : ""}> ${esc(a)}
       </label>`).join("");
-    $("options").querySelectorAll("input").forEach(box => {
-      box.addEventListener("change", () => {
-        const v = box.value;
-        myAllergies = box.checked ? [...myAllergies, v] : myAllergies.filter(a => a !== v);
-        box.parentElement.classList.toggle("on", box.checked);
-      });
-    });
+    $("options").querySelectorAll("input").forEach(box => box.addEventListener("change", () => {
+      myAllergies = box.checked ? [...myAllergies, box.value] : myAllergies.filter(a => a !== box.value);
+      box.parentElement.classList.toggle("on", box.checked);
+    }));
   }
 
   $("addBtn").addEventListener("click", () => {
@@ -284,74 +418,40 @@
     $("customInput").value = "";
     renderOptions();
   });
-  $("customInput").addEventListener("keydown", e => { if (e.key === "Enter") $("addBtn").click(); });
+  $("customInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("addBtn").click(); } });
 
-  $("saveBtn").addEventListener("click", () => {
-    if (!myAllergies.length) { alertBox("알레르기를 하나 이상 골라 주세요."); return; }
-    saveMine(); renderChips(); go("menu");
+  $("saveBtn").addEventListener("click", async () => {
+    if (!myAllergies.length) { showMsg("settingMsg", "알레르기를 하나 이상 골라 주세요."); return; }
+    try {
+      if (me.healthConsent) {
+        const { user } = await api("/api/me/allergies", { method: "PUT", body: { allergies: myAllergies } });
+        setMe(user);
+      } else {
+        store.set(localKey(), myAllergies);
+        renderChips();
+      }
+      showMsg("settingMsg", "저장했어요.", true);
+      setTimeout(() => { showMsg("settingMsg", ""); go("scan"); }, 700);
+    } catch (err) { showMsg("settingMsg", err.message); }
   });
-
-  function alertBox(msg) {
-    // 브라우저 alert 대신 버튼 문구로 안내
-    const b = $("saveBtn"); const old = b.textContent;
-    b.textContent = msg; setTimeout(() => (b.textContent = old), 1800);
-  }
-
-  // ---------- 메뉴판 ----------
-  async function loadMenus() {
-    const q = encodeURIComponent(myAllergies.join(","));
-    const res = await fetch(`/api/menus?allergies=${q}`);
-    const { menus } = await res.json();
-
-    const order = { none: 0, caution: 1, danger: 2 };
-    menus.sort((a, b) => order[a.status] - order[b.status]);
-
-    const safe = menus.filter(m => m.status === "none");
-    const others = menus.filter(m => m.status !== "none");
-
-    $("menuList").innerHTML =
-      (safe.length ? `<div class="reco-title">👍 추천 메뉴 (${safe.length})</div>` + safe.map(menuCard).join("") : "") +
-      (others.length ? `<div class="reco-title">확인이 필요한 메뉴 (${others.length})</div>` + others.map(menuCard).join("") : "");
-  }
-
-  function menuCard(m) {
-    let reason = "등록된 알레르기 성분이 없어요.";
-    if (m.directMatches.length) reason = `원재료에 <b>${m.directMatches.map(esc).join(", ")}</b> 포함`;
-    if (m.facilityMatches.length) reason += (m.directMatches.length ? " · " : "") + `<b>${m.facilityMatches.map(esc).join(", ")}</b> 같은 시설에서 제조`;
-    if (!m.directMatches.length && m.facilityMatches.length) reason = `<b>${m.facilityMatches.map(esc).join(", ")}</b> 사용 제품과 같은 시설에서 제조`;
-
-    return `
-      <div class="menu ${m.status}">
-        <div class="menu-top">
-          <div><div class="menu-name">${esc(m.name)}</div><div class="menu-product">${esc(m.product)}</div></div>
-          <span class="badge ${m.status}">${STATUS[m.status].label}</span>
-        </div>
-        <div class="menu-reason">${reason}</div>
-        <details><summary>원재료 보기</summary>
-          <p>${esc(m.ingredientsText)}</p>
-          <p>※ ${esc(m.facilityText)}</p>
-        </details>
-      </div>`;
-  }
 
   // ---------- 성분표 촬영 ----------
   let file = null;
 
   ["photoCamera", "photoAlbum"].forEach(id => $(id).addEventListener("change", e => {
-    file = e.target.files[0] || null;
-    if (!file) return;
-    if (/heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)) {
-      file = null;
-      $("error").textContent = "HEIC 사진은 분석할 수 없어요. 아이폰은 설정 → 카메라 → 포맷 → '높은 호환성'으로 바꾸거나, 카메라로 바로 찍어 주세요.";
-      $("error").style.display = "block";
+    const picked = e.target.files[0];
+    e.target.value = ""; // 같은 사진을 다시 골라도 동작하도록
+    if (!picked) return;
+    showMsg("scanMsg", "");
+    if (/heic|heif/i.test(picked.type) || /\.(heic|heif)$/i.test(picked.name)) {
+      showMsg("scanMsg", "HEIC 사진은 분석할 수 없어요. 아이폰은 설정 → 카메라 → 포맷 → '높은 호환성'으로 바꾸거나, 카메라로 바로 찍어 주세요.");
       return;
     }
+    file = picked;
     $("preview").src = URL.createObjectURL(file);
     $("preview").style.display = "block";
     $("analyzeBtn").disabled = false;
     $("result").style.display = "none";
-    $("error").style.display = "none";
-    e.target.value = ""; // 같은 사진을 다시 골라도 동작하도록
   }));
 
   $("analyzeBtn").addEventListener("click", async () => {
@@ -360,21 +460,16 @@
 
     $("analyzeBtn").disabled = true;
     $("loading").style.display = "block";
-    $("error").style.display = "none";
     $("result").style.display = "none";
+    showMsg("scanMsg", "");
 
     try {
       const form = new FormData();
       form.append("photo", file);
       form.append("allergies", myAllergies.join(","));
-
-      const res = await fetch("/api/analyze", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "분석에 실패했어요.");
-      showResult(data);
+      showResult(await api("/api/analyze", { method: "POST", form }));
     } catch (err) {
-      $("error").textContent = err.message;
-      $("error").style.display = "block";
+      showMsg("scanMsg", err.message);
     } finally {
       $("loading").style.display = "none";
       $("analyzeBtn").disabled = false;
@@ -388,11 +483,13 @@
     v.querySelector(".text").textContent = r.statusText;
 
     $("rows").innerHTML = r.allergies.map(a => {
-      const s = r.directMatches.includes(a) ? "danger" : r.facilityMatches.includes(a) ? "caution" : "none";
-      const label = { danger: "원재료에 포함", caution: "같은 시설 제조", none: "확인 안 됨" }[s];
+      let s = r.directMatches.includes(a) ? "danger" : r.facilityMatches.includes(a) ? "caution" : "none";
+      if (s === "none" && r.status === "retry") s = "retry";
+      const label = { danger: "원재료에 포함", caution: "같은 시설 제조", none: "확인 안 됨", retry: "판단 불가" }[s];
       return `<div class="row"><span>${esc(a)}</span><span class="badge ${s}">${label}</span></div>`;
     }).join("");
 
+    $("conf").textContent = r.confidence;
     $("ocrText").textContent = r.ocrText;
     $("result").style.display = "block";
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -406,12 +503,65 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
+  // ---------- 내 정보 ----------
+  function renderMy() {
+    $("myNick").textContent = me.nickname;
+    $("myEmail").textContent = me.email;
+    $("healthSwitch").checked = me.healthConsent;
+    $("consentHint").textContent = me.healthConsent
+      ? "켜짐: 다른 기기에서도 사용 가능"
+      : "꺼짐: 이 휴대폰에만 저장";
+    showMsg("myMsg", "");
+    resetWithdraw();
+  }
+
+  $("healthSwitch").addEventListener("change", async e => {
+    const agree = e.target.checked;
+    try {
+      const { user } = await api("/api/me/consent", { method: "PUT", body: { health: agree, allergies: myAllergies } });
+      if (agree) {
+        store.del(localKey()); // 서버로 옮겼으니 휴대폰 사본은 삭제
+      } else {
+        store.set(localKey(), myAllergies); // 서버에서 지웠으니 휴대폰에 보관
+      }
+      setMe(user);
+      if (!agree) { myAllergies = store.get(localKey()) || []; renderChips(); }
+      renderMy();
+      showMsg("myMsg", agree
+        ? "알레르기 정보를 서버에 암호화해서 저장했어요."
+        : "동의를 철회해서 서버에 있던 알레르기 정보를 삭제했어요. 이제 이 휴대폰에만 저장돼요.", true);
+    } catch (err) {
+      e.target.checked = !agree;
+      showMsg("myMsg", err.message);
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", logout);
+
+  // 탈퇴는 실수 방지를 위해 두 번 눌러야 진행
+  let withdrawArmed = false;
+  function resetWithdraw() { withdrawArmed = false; $("withdrawBtn").textContent = "회원 탈퇴"; }
+  $("withdrawBtn").addEventListener("click", async () => {
+    if (!withdrawArmed) {
+      withdrawArmed = true;
+      $("withdrawBtn").textContent = "정말 탈퇴할까요? 모든 정보가 삭제돼요. (한 번 더 누르기)";
+      setTimeout(resetWithdraw, 4000);
+      return;
+    }
+    try {
+      await api("/api/me", { method: "DELETE" });
+      store.del(localKey());
+      logout();
+      showMsg("authMsg", "탈퇴했어요. 회원 정보와 알레르기 정보가 모두 삭제됐어요.", true);
+    } catch (err) { showMsg("myMsg", err.message); }
+  });
+
   // ---------- 화면 전환 ----------
   function go(name) {
     document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "screen-" + name));
     document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.go === name));
-    if (name === "menu") loadMenus();
-    if (name === "setting") renderOptions();
+    if (name === "setting") { renderOptions(); showMsg("settingMsg", ""); }
+    if (name === "my") renderMy();
     window.scrollTo(0, 0);
   }
   document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
@@ -422,11 +572,10 @@
 
   // ---------- 시작 ----------
   (async () => {
-    const res = await fetch("/api/allergies");
-    choices = (await res.json()).allergies;
-    myAllergies = loadMine() || [];
-    renderChips();
-    go(myAllergies.length ? "menu" : "setting"); // 처음 온 사람은 알레르기 설정부터
+    try { choices = (await api("/api/allergies")).allergies; } catch (e) { choices = ["마늘", "토마토"]; }
+    if (!token) { go("auth"); return; }
+    try { onLogin({ token, user: (await api("/api/me")).user }); }
+    catch (e) { logout(); }
   })();
 </script>
 </body>

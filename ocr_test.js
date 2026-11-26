@@ -178,7 +178,8 @@ async function readImage(image) {
   const bandTexts = await readDarkBands(worker, straightGray);
 
   // 뒤집어 읽은 줄은 마침표로 끝내서 앞뒤 문장과 섞이지 않게 한다
-  return [data.text.trim(), ...bandTexts.map(t => t.replace(/\.?$/, "."))].join("\n");
+  const text = [data.text.trim(), ...bandTexts.map(t => t.replace(/\.?$/, "."))].join("\n");
+  return { text, confidence: Math.round(data.confidence || 0) };
 }
 
 // ========================================
@@ -186,10 +187,24 @@ async function readImage(image) {
 // 반환: { ocrText, status, statusText, directMatches, facilityMatches }
 // ========================================
 
+// 성분표라면 보통 들어 있는 단어. 하나도 없으면 성분표를 제대로 못 읽은 것으로 본다.
+const LABEL_WORDS = ["원재료", "원료", "알레르기", "알러지", "함유", "제조", "성분", "혼입"];
+const MIN_CONFIDENCE = 55;
+
 async function analyzeImage(image, allergies = DEFAULT_ALLERGIES) {
-  const ocrText = await readImage(image);
+  const { text: ocrText, confidence } = await readImage(image);
   const result = analyzeText(ocrText, allergies);
-  return { ocrText, ...result };
+
+  // 알레르기를 못 찾았더라도, 글씨를 제대로 못 읽었으면 "안전"이라고 하지 않는다.
+  // (못 읽어서 못 찾은 것일 수 있으므로 다시 찍도록 안내)
+  const compact = ocrText.replace(/\s+/g, "");
+  const looksLikeLabel = LABEL_WORDS.some(word => compact.includes(word));
+  if (result.status === "none" && (confidence < MIN_CONFIDENCE || !looksLikeLabel)) {
+    result.status = "retry";
+    result.statusText = "성분표 글씨를 충분히 읽지 못했습니다. 원재료·알레르기 표시 부분을 가까이, 밝은 곳에서 다시 찍어 주세요.";
+  }
+
+  return { ocrText, confidence, ...result };
 }
 
 // ========================================
@@ -218,7 +233,8 @@ function printResult(result, allergies) {
     }
   }
 
-  console.log(`\n종합 판정: ${result.status}`);
+  console.log(`\nOCR 신뢰도: ${result.confidence}점`);
+  console.log(`종합 판정: ${result.status}`);
   console.log(result.statusText);
 }
 
@@ -245,4 +261,4 @@ if (require.main === module) {
     .finally(closeWorker);
 }
 
-module.exports = { analyzeImage, readImage, closeWorker };
+module.exports = { analyzeImage, readImage, closeWorker, getWorker };
