@@ -1,4 +1,4 @@
-// 팀원 C: 성분표 사진 → (전처리) → OCR → 알레르기 분석
+// 성분표 사진 → 구글 Vision OCR → 알레르기 분석
 //
 // 터미널에서 실행:
 //   node ocr_test.js              (food.png 분석)
@@ -7,184 +7,98 @@
 // 다른 파일(서버)에서 사용:
 //   const { analyzeImage } = require("./ocr_test");
 //   const result = await analyzeImage("사진경로 또는 Buffer", ["마늘", "토마토"]);
+//
+// 필요한 환경변수: GOOGLE_VISION_API_KEY
 
 const sharp = require("sharp");
-const { createWorker } = require("tesseract.js");
 const { analyzeText } = require("./allergy_analyzer");
 
+// 서버 메모리를 아끼기 위한 설정
+sharp.cache(false);
+sharp.concurrency(1);
+
 const DEFAULT_ALLERGIES = ["마늘", "토마토"];
+const MAX_SIDE = 1600; // 긴 변 최대 픽셀 (성분표 글씨는 이 정도면 충분히 읽힘)
 
-// ========================================
-// OCR 엔진 (한 번만 켜 두고 계속 재사용 → 두 번째 사진부터 빨라짐)
-// kor/eng.traineddata 파일을 이 폴더에서 읽는다 (인터넷 없이 동작)
-// ========================================
-
-let workerPromise = null;
-
-function getWorker() {
-  if (!workerPromise) {
-    workerPromise = createWorker("kor+eng", 1, {
-      langPath: __dirname,
-      cachePath: __dirname,
-      gzip: false
-    });
-  }
-  return workerPromise;
+// 예전 코드와의 호환용 (이제 켜 둘 엔진이 없어서 아무 일도 하지 않음)
+async function getWorker() {
+  return null;
 }
-
-async function closeWorker() {
-  if (workerPromise) {
-    const worker = await workerPromise;
-    await worker.terminate();
-    workerPromise = null;
-  }
-}
+async function closeWorker() {}
 
 // ========================================
-// 사진 전처리 (휴대폰 사진 대응)
-// 1) 크기 맞추기 + 흑백
-// 2) 그림자 제거: 원본 ÷ 크게 흐린 배경 → 조명이 고르지 않아도 글씨만 남음
-// 3) 기울기 보정: -12° ~ +12° 돌려 보며 글씨 줄이 가장 가지런한 각도 찾기
+// 사진 줄이기: 휴대폰 방향(EXIF) 바로잡고, 크기를 줄여 JPG로 만든다
 // ========================================
 
-async function toGray(image) {
-  const meta = await sharp(image).rotate().metadata(); // rotate(): 휴대폰 사진 방향(EXIF) 바로잡기
-  const w = (meta.autoOrient && meta.autoOrient.width) || meta.width || 1800;
-  const width = Math.min(3000, Math.max(1800, w)); // 작으면 키우고, 너무 크면 줄임(속도)
-  return sharp(image).rotate().removeAlpha().grayscale().resize({ width }).png().toBuffer();
-}
-
-async function removeShadow(gray) {
-  const { width } = await sharp(gray).metadata();
-  const backgroundInverted = await sharp(gray)
-    .blur(Math.max(10, width / 50))
-    .negate({ alpha: false })
-    .png()
-    .toBuffer();
-  // colour-dodge 합성 = 원본 ÷ 배경
-  return sharp(gray)
-    .composite([{ input: backgroundInverted, blend: "colour-dodge" }])
-    .grayscale()
-    .png()
+async function prepareImage(image) {
+  return sharp(image, { limitInputPixels: 100000000 })
+    .rotate()
+    .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: "inside", withoutEnlargement: true })
+    .removeAlpha()
+    .jpeg({ quality: 85 })
     .toBuffer();
 }
 
-async function findSkewAngle(image) {
-  const small = await sharp(image).resize({ width: 700 }).normalize().threshold(150).png().toBuffer();
-  let bestAngle = 0;
-  let bestScore = -1;
+// ========================================
+// 구글 Vision OCR 호출
+// ========================================
 
-  for (let angle = -12; angle <= 12; angle += 0.5) {
-    const { data, info } = await sharp(small)
-      .rotate(angle, { background: "#ffffff" })
-      .grayscale()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
+async function callVision(imageBuffer) {
+  const key = process.env.GOOGLE_VISION_API_KEY;
+  if (!key) throw new Error("GOOGLE_VISION_API_KEY 환경변수가 없어요");
 
-    // 줄마다 검은 점 개수의 제곱 합: 글씨 줄이 수평일수록 커진다
-    let score = 0;
-    for (let y = 0; y < info.height; y++) {
-      let count = 0;
-      for (let x = 0; x < info.width; x++) if (data[y * info.width + x] < 128) count++;
-      score += count * count;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestAngle = angle;
-    }
+  const res = await fetch("https://vision.googleapis.com/v1/images:annotate?key=" + key, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({
+      requests: [
+        {
+          image: { content: imageBuffer.toString("base64") },
+          features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
+          imageContext: { languageHints: ["ko", "en"] }
+        }
+      ]
+    })
+  });
+
+  if (!res.ok) {
+    const msg = await res.text();
+    throw new Error("Vision API 오류 " + res.status + ": " + msg.slice(0, 500));
   }
-  return bestAngle;
+
+  const data = await res.json();
+  const result = data.responses && data.responses[0];
+  if (!result) throw new Error("Vision API 응답이 비어 있어요");
+  if (result.error) throw new Error("Vision API 응답 오류: " + JSON.stringify(result.error));
+
+  return result.fullTextAnnotation || null;
 }
 
 // ========================================
-// 어두운 배경 + 흰 글씨 줄 찾기
-// "알레르기 유발 물질" 칸처럼 검은 띠에 흰 글씨로 적힌 줄은
-// 일반 OCR이 못 읽으므로, 그 부분만 잘라서 색을 뒤집어 다시 읽는다.
-// ========================================
-
-async function findDarkBands(image) {
-  const { data: px, info } = await sharp(image).raw().toBuffer({ resolveWithObject: true });
-  const W = info.width;
-  const H = info.height;
-  const C = info.channels;
-  const at = (x, y) => px[(y * W + x) * C];
-
-  // "어둡다"의 기준을 사진 밝기에 맞춰 정한다 (밝은 쪽 상위 10% 밝기의 45%)
-  const samples = [];
-  for (let i = 0; i < 5000; i++) samples.push(px[Math.floor(Math.random() * W * H) * C]);
-  samples.sort((a, b) => a - b);
-  const DARK = samples[Math.floor(samples.length * 0.9)] * 0.45;
-
-  const bands = [];
-  let start = -1;
-  for (let y = 0; y <= H; y++) {
-    let count = 0;
-    if (y < H) for (let x = 0; x < W; x++) if (at(x, y) < DARK) count++;
-    if (count / W > 0.3) {
-      if (start < 0) start = y;
-    } else if (start >= 0) {
-      if (y - start >= H / 150) bands.push([start, y]);
-      start = -1;
-    }
-  }
-
-  return bands.map(([top, bottom]) => {
-    let left = -1;
-    let right = -1;
-    for (let x = 0; x < W; x++) {
-      let count = 0;
-      for (let y = top; y < bottom; y++) if (at(x, y) < DARK) count++;
-      if (count / (bottom - top) > 0.5) {
-        if (left < 0) left = x;
-        right = x;
-      }
-    }
-    return { left, top, width: right - left + 1, height: bottom - top };
-  }).filter(b => b.left >= 0 && b.width > W * 0.1);
-}
-
-async function readDarkBands(worker, image) {
-  const texts = [];
-  for (const band of await findDarkBands(image)) {
-    const buffer = await sharp(image)
-      .extract(band)
-      .extend({ top: 20, bottom: 20, left: 20, right: 20, background: "#000000" })
-      .negate({ alpha: false })
-      .normalize()
-      .png()
-      .toBuffer();
-    const { data } = await worker.recognize(buffer);
-    texts.push(data.text.trim());
-  }
-  return texts.filter(Boolean);
-}
-
-// ========================================
-// 사진 → OCR 글자
+// 사진 → OCR 글자 + 신뢰도(0~100)
 // ========================================
 
 async function readImage(image) {
-  const worker = await getWorker();
-  await worker.setParameters({ tessedit_pageseg_mode: "6", user_defined_dpi: "300" });
+  const prepared = await prepareImage(image);
+  const annotation = await callVision(prepared);
 
-  const gray = await toGray(image);
-  const flat = await removeShadow(gray);
-  const angle = await findSkewAngle(flat);
+  if (!annotation || !annotation.text) return { text: "", confidence: 0 };
 
-  const straightFlat = await sharp(flat).rotate(angle, { background: "#ffffff" }).normalize().png().toBuffer();
-  const straightGray = await sharp(gray).rotate(angle, { background: "#ffffff" }).png().toBuffer();
+  const confidences = [];
+  for (const page of annotation.pages || []) {
+    for (const block of page.blocks || []) {
+      if (typeof block.confidence === "number") confidences.push(block.confidence);
+    }
+  }
+  const avg = confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : 0;
 
-  const { data } = await worker.recognize(straightFlat);
-  const bandTexts = await readDarkBands(worker, straightGray);
-
-  // 뒤집어 읽은 줄은 마침표로 끝내서 앞뒤 문장과 섞이지 않게 한다
-  const text = [data.text.trim(), ...bandTexts.map(t => t.replace(/\.?$/, "."))].join("\n");
-  return { text, confidence: Math.round(data.confidence || 0) };
+  return { text: annotation.text.trim(), confidence: Math.round(avg * 100) };
 }
 
 // ========================================
 // 사진 한 장 분석
-// 반환: { ocrText, status, statusText, directMatches, facilityMatches }
+// 반환: { ocrText, confidence, status, statusText, directMatches, facilityMatches }
 // ========================================
 
 // 성분표라면 보통 들어 있는 단어. 하나도 없으면 성분표를 제대로 못 읽은 것으로 본다.
@@ -243,6 +157,7 @@ function printResult(result, allergies) {
 // ========================================
 
 if (require.main === module) {
+  require("dotenv").config();
   const imagePath = process.argv[2] || "./food.png";
 
   console.log(`OCR 시작... (${imagePath})`);
