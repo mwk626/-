@@ -34,7 +34,7 @@ const qrcode = require("qrcode-terminal");
 const db = require("./db");
 const { encrypt, decrypt } = require("./crypto_util");
 const { ALIAS } = require("./allergy_analyzer");
-const { analyzeImage, getWorker } = require("./ocr_test");
+const { analyzeImage } = require("./ocr_test");
 
 const PORT = process.env.PORT || 3000;
 const TOKEN_EXPIRES = "7d";
@@ -43,7 +43,7 @@ const app = express();
 // 업로드 사진은 디스크에 저장하지 않고 메모리에서만 분석 후 버린다 (이미지 보관 정책: 분석 후 즉시 삭제)
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: 6 * 1024 * 1024 },
   fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith("image/"))
 });
 
@@ -248,8 +248,6 @@ function getLocalAddress() {
 }
 
 db.openDb().then(() => {
-  getWorker(); // OCR 엔진을 미리 켜 둬서 첫 분석도 빠르게
-
   app.listen(PORT, "0.0.0.0", () => {
     const url = `http://${getLocalAddress()}:${PORT}`;
     console.log("\n================================");
